@@ -45,7 +45,7 @@ if (new URLSearchParams(location.search).has("embed")) {
         seen[level.price] = level.size;
         const width = depthWidth(level.cumulative, maxDepth).toFixed(1);
         return (
-          `<div class="row${flash}" style="--w:${width}%">` +
+          `<div class="row${flash}" data-depth="${width}">` +
           `<span class="bar"></span>` +
           `<span class="px">${price2(level.price)}</span>` +
           `<span class="sz">${qty(level.size)}</span>` +
@@ -56,6 +56,16 @@ if (new URLSearchParams(location.search).has("embed")) {
       .join("");
     prevSize[side] = seen;
     return html || `<div class="empty">${DASH}</div>`;
+  }
+
+  // Bar widths go through the CSSOM: the production Content-Security-Policy refuses style attributes
+  // in markup, and refuses them silently as far as the page is concerned.
+  function renderLadder(id, levels, side, maxDepth) {
+    const host = $(id);
+    host.innerHTML = ladder(levels, side, maxDepth);
+    for (const row of host.querySelectorAll(".row")) {
+      row.style.setProperty("--w", `${row.dataset.depth}%`);
+    }
   }
 
   // --- Market-stats strip + spread row ------------------------------------
@@ -128,8 +138,8 @@ if (new URLSearchParams(location.search).has("embed")) {
       totalDepth(snapshot.bids),
       totalDepth(snapshot.asks),
     );
-    $("asks").innerHTML = ladder(snapshot.asks, "ask", maxDepth);
-    $("bids").innerHTML = ladder(snapshot.bids, "bid", maxDepth);
+    renderLadder("asks", snapshot.asks, "ask", maxDepth);
+    renderLadder("bids", snapshot.bids, "bid", maxDepth);
     const bestBid = renderStats(snapshot);
     renderTape(snapshot);
 

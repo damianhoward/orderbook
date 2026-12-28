@@ -10,9 +10,12 @@ import com.damianhoward.orderbook.quote.QuoteSeed
 import com.microsoft.playwright.Browser
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
+import com.microsoft.playwright.Route
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -29,6 +32,9 @@ import java.util.regex.Pattern
  *
  * A fresh server per test: submitting orders changes the book, and each journey starts from the
  * book a first visitor would see.
+ *
+ * Pages load under the Content-Security-Policy the reverse proxy adds in production. The server does
+ * not send it, so without this a page the policy breaks would still pass here.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class OrderBookBrowserTest {
@@ -87,9 +93,31 @@ class OrderBookBrowserTest {
 
     private fun open(query: String = ""): Page {
         val page = browser.newContext(Browser.NewContextOptions().setViewportSize(1440, 900)).newPage()
+        page.route("**/*", ::servePolicy)
         page.navigate("http://127.0.0.1:${server.boundPort}/$query")
         return page
     }
+
+    // Only the document: a policy governs the page it arrives on, and fetching the SSE stream here would
+    // wait for a response that never ends.
+    private fun servePolicy(route: Route) {
+        if (route.request().resourceType() != "document") {
+            route.resume()
+            return
+        }
+        val response = route.fetch()
+        route.fulfill(
+            Route
+                .FulfillOptions()
+                .setResponse(response)
+                .setHeaders(response.headers() + ("content-security-policy" to PRODUCTION_POLICY)),
+        )
+    }
+
+    private fun barWidths(
+        page: Page,
+        side: String,
+    ): List<Double> = page.locator("#$side .row .bar").all().map { checkNotNull(it.boundingBox()).width }
 
     private fun live(page: Page) {
         assertThat(page.locator("#connlbl")).hasText("live")
@@ -104,6 +132,21 @@ class OrderBookBrowserTest {
         assertThat(page.locator("#st-bid")).not().hasText("—")
         assertThat(page.locator("#price")).hasValue(checkNotNull(page.locator("#st-bid").textContent()))
         assertThat(page.locator("#tape")).hasText("no trades yet")
+    }
+
+    @Test
+    fun `depth bars grow away from the spread, and the deepest level fills its row`() {
+        val page = open()
+        live(page)
+        val asks = barWidths(page, "asks").reversed() // displayed worst-first
+        val bids = barWidths(page, "bids")
+
+        for (side in listOf(asks, bids)) {
+            assertTrue(side.first() > 0.0) { "best level has no bar: $side" }
+            assertTrue(side.zipWithNext().all { (nearer, further) -> nearer < further }) { "bars do not grow: $side" }
+        }
+        val rowWidth = checkNotNull(page.locator("#bids .row").first().boundingBox()).width
+        assertEquals(rowWidth, maxOf(asks.last(), bids.last()), 1.0)
     }
 
     @Test
@@ -167,5 +210,12 @@ class OrderBookBrowserTest {
         live(page)
         assertThat(page.locator(".topbar")).isHidden()
         assertThat(page.locator(".statusbar")).isHidden()
+    }
+
+    private companion object {
+        // Mirrors the header in estate-infra's hosts/box1/Caddyfile.
+        const val PRODUCTION_POLICY =
+            "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; " +
+                "frame-src 'self'; frame-ancestors 'self'"
     }
 }
