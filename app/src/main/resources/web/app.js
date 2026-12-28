@@ -68,6 +68,55 @@ if (new URLSearchParams(location.search).has("embed")) {
     }
   }
 
+  // --- Price ladder -------------------------------------------------------
+  // The futures-desk layout: one price column, bids to its left, asks to its right. Bars show the
+  // size at each price rather than the running total. Only populated prices are listed: this book
+  // has no fixed tick, so there is no complete run of prices to fill in between them.
+  function renderDom(snapshot) {
+    const levels = [
+      ...[...snapshot.asks].reverse().map((l) => ({ ...l, side: "ask" })),
+      ...snapshot.bids.map((l) => ({ ...l, side: "bid" })),
+    ];
+    const maxSize = Math.max(0, ...levels.map((l) => l.size));
+    const last = snapshot.tape.length ? num(snapshot.tape[0].price) : null;
+    const host = $("dom");
+    host.innerHTML =
+      levels
+        .map((l) => {
+          const was = prevSize[l.side][l.price];
+          const flash = was !== undefined && was !== l.size ? " flash" : "";
+          const traded = num(l.price) === last ? " last" : "";
+          const cell = (side) =>
+            l.side === side
+              ? `<span class="cell"><span class="bar"></span><span class="sz">${qty(l.size)}</span></span>`
+              : `<span class="cell"></span>`;
+          return (
+            `<div class="dom-row ${l.side}${flash}${traded}" data-size="${l.size}">` +
+            cell("bid") +
+            `<span class="px">${price2(l.price)}</span>` +
+            cell("ask") +
+            `</div>`
+          );
+        })
+        .join("") || `<div class="empty">${DASH}</div>`;
+    for (const row of host.querySelectorAll(".dom-row")) {
+      row.style.setProperty("--w", `${(row.dataset.size / maxSize) * 100}%`);
+    }
+  }
+
+  function setView(view) {
+    const isLadder = view === "ladder";
+    $("ladder-view").hidden = !isLadder;
+    $("depth-view").hidden = isLadder;
+    $("view-ladder").setAttribute("aria-pressed", String(isLadder));
+    $("view-depth").setAttribute("aria-pressed", String(!isLadder));
+    $("view-sub").textContent = isLadder ? "size at price" : "cumulative depth";
+    const url = new URL(location.href);
+    if (isLadder) url.searchParams.set("view", "ladder");
+    else url.searchParams.delete("view");
+    history.replaceState(null, "", url);
+  }
+
   // --- Market-stats strip + spread row ------------------------------------
   function renderStats(snapshot) {
     const bestBid = snapshot.bids.length ? num(snapshot.bids[0].price) : null;
@@ -138,6 +187,8 @@ if (new URLSearchParams(location.search).has("embed")) {
       totalDepth(snapshot.bids),
       totalDepth(snapshot.asks),
     );
+    // Before the depth view, which moves prevSize on to this snapshot.
+    renderDom(snapshot);
     renderLadder("asks", snapshot.asks, "ask", maxDepth);
     renderLadder("bids", snapshot.bids, "bid", maxDepth);
     const bestBid = renderStats(snapshot);
@@ -289,6 +340,11 @@ if (new URLSearchParams(location.search).has("embed")) {
   }
 
   // --- Wiring -------------------------------------------------------------
+  $("view-depth").onclick = () => setView("depth");
+  $("view-ladder").onclick = () => setView("ladder");
+  if (new URLSearchParams(location.search).get("view") === "ladder") {
+    setView("ladder");
+  }
   $("buy").onclick = () => setSide("BID");
   $("sell").onclick = () => setSide("OFFER");
   $("submit").onclick = submitOrder;
