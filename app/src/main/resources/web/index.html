@@ -54,19 +54,36 @@
 
     <main class="grid">
       <section class="panel book" aria-labelledby="book-heading">
-        <h2 class="phead" id="book-heading">
-          Order Book <span class="sub">cumulative depth</span>
-        </h2>
-        <div class="ladder-head">
-          <span>Price</span><span>Size</span><span>Total</span>
+        <div class="phead">
+          <h2 id="book-heading">Order Book</h2>
+          <div class="views" role="group" aria-label="Book view">
+            <button id="view-depth" type="button" aria-pressed="true">
+              Depth
+            </button>
+            <button id="view-ladder" type="button" aria-pressed="false">
+              Ladder
+            </button>
+          </div>
+          <span class="sub" id="view-sub">cumulative depth</span>
         </div>
-        <div id="asks" class="ladder asks"></div>
-        <div class="spread-row">
-          <span class="mid" id="sp-mid">&mdash;</span>
-          <span class="lbl">spread</span>
-          <span id="sp-spread">&mdash;</span>
+        <div id="depth-view">
+          <div class="ladder-head">
+            <span>Price</span><span>Size</span><span>Total</span>
+          </div>
+          <div id="asks" class="ladder asks"></div>
+          <div class="spread-row">
+            <span class="mid" id="sp-mid">&mdash;</span>
+            <span class="lbl">spread</span>
+            <span id="sp-spread">&mdash;</span>
+          </div>
+          <div id="bids" class="ladder bids"></div>
         </div>
-        <div id="bids" class="ladder bids"></div>
+        <div id="ladder-view" hidden>
+          <div class="dom-head">
+            <span>Bid</span><span>Price</span><span>Ask</span>
+          </div>
+          <div id="dom"></div>
+        </div>
       </section>
 
       <aside class="side">

@@ -259,6 +259,40 @@ a:hover {
   color: var(--ink-4);
 }
 
+.phead h2 {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.views {
+  display: flex;
+  gap: 10px;
+  margin-left: 6px;
+}
+
+.views button {
+  padding: 0 0 1px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  color: var(--ink-4);
+  font: inherit;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.views button[aria-pressed="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--brand);
+}
+
+.views button:focus-visible {
+  outline: 1px solid var(--cyan);
+  outline-offset: 2px;
+}
+
 .side {
   display: flex;
   flex-direction: column;
@@ -333,7 +367,95 @@ a:hover {
   background: var(--bid-bar);
 }
 
+/* ===== Price ladder ==================================================== */
+.dom-head,
+.dom-row {
+  display: grid;
+  grid-template-columns: 1fr 104px 1fr;
+}
+
+.dom-head {
+  border-bottom: 1px solid var(--rule);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+
+.dom-head span {
+  padding: 6px 14px;
+}
+
+.dom-head span:nth-child(1) {
+  text-align: right;
+}
+
+.dom-head span:nth-child(2) {
+  text-align: center;
+}
+
+.dom-row {
+  position: relative;
+  font-size: 13px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.dom-row .cell {
+  position: relative;
+  padding: 3px 14px;
+}
+
+.dom-row .cell:first-child {
+  text-align: right;
+}
+
+.dom-row .px {
+  padding: 3px 0;
+  text-align: center;
+  background: var(--bg-pin);
+  border-left: 1px solid var(--rule);
+  border-right: 1px solid var(--rule);
+}
+
+/* Both sides grow away from the price column; app.js sets the width through --w. */
+.dom-row .bar {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: var(--w, 0);
+}
+
+.dom-row .sz {
+  position: relative;
+}
+
+.dom-row.bid .bar {
+  right: 0;
+  background: var(--bid-bar);
+}
+
+.dom-row.ask .bar {
+  left: 0;
+  background: var(--ask-bar);
+}
+
+.dom-row.bid .px {
+  color: var(--bid);
+}
+
+.dom-row.ask .px {
+  color: var(--ask);
+}
+
+/* The last traded price, the one a ladder is read around. */
+.dom-row.last .px {
+  background: var(--bg-3);
+  color: var(--ink);
+  font-weight: 600;
+}
+
 /* Brief highlight when a level's size changes. */
+.dom-row.flash::before,
 .row.flash::before {
   content: "";
   position: absolute;

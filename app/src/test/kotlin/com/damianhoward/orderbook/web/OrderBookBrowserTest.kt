@@ -119,9 +119,12 @@ class OrderBookBrowserTest {
         side: String,
     ): List<Double> = page.locator("#$side .row .bar").all().map { checkNotNull(it.boundingBox()).width }
 
-    private fun live(page: Page) {
+    private fun live(
+        page: Page,
+        book: String = "#bids .row",
+    ) {
         assertThat(page.locator("#connlbl")).hasText("live")
-        assertThat(page.locator("#bids .row").first()).isVisible()
+        assertThat(page.locator(book).first()).isVisible()
     }
 
     @Test
@@ -147,6 +150,52 @@ class OrderBookBrowserTest {
         }
         val rowWidth = checkNotNull(page.locator("#bids .row").first().boundingBox()).width
         assertEquals(rowWidth, maxOf(asks.last(), bids.last()), 1.0)
+    }
+
+    @Test
+    fun `the ladder view sets bids left and asks right of one descending price column`() {
+        val page = open()
+        live(page)
+        assertThat(page.locator("#ladder-view")).isHidden()
+        page.locator("#view-ladder").click()
+
+        assertThat(page.locator("#ladder-view")).isVisible()
+        assertThat(page.locator("#depth-view")).isHidden()
+        assertThat(page).hasURL(Pattern.compile("view=ladder"))
+
+        val prices = page.locator("#dom .px").allTextContents().map { it.toDouble() }
+        assertTrue(prices.zipWithNext().all { (higher, lower) -> higher > lower }) { "not descending: $prices" }
+        assertThat(page.locator("#dom .dom-row.ask").last().locator(".px"))
+            .hasText(checkNotNull(page.locator("#st-ask").textContent()))
+        val bestBid = page.locator("#dom .dom-row.bid").first()
+        assertThat(bestBid.locator(".px")).hasText(checkNotNull(page.locator("#st-bid").textContent()))
+
+        val priceBox = checkNotNull(bestBid.locator(".px").boundingBox())
+        val bidBar = checkNotNull(bestBid.locator(".bar").boundingBox())
+        val askBar = checkNotNull(page.locator("#dom .dom-row.ask .bar").last().boundingBox())
+        assertTrue(bidBar.width > 0.0 && askBar.width > 0.0) { "bars not drawn: $bidBar $askBar" }
+        assertTrue(bidBar.x + bidBar.width <= priceBox.x + 1.0) { "bid bar is not left of the price" }
+        assertTrue(askBar.x >= priceBox.x + priceBox.width - 1.0) { "ask bar is not right of the price" }
+    }
+
+    @Test
+    fun `the ladder view opens from its link, marks the last trade, and survives a symbol switch`() {
+        val page = open("?view=ladder")
+        live(page, book = "#dom .dom-row")
+        assertThat(page.locator("#dom .last")).hasCount(0)
+        val bestBid = checkNotNull(page.locator("#st-bid").textContent())
+
+        page.locator("#sell").click()
+        page.locator("#price").fill(bestBid)
+        page.locator("#size").fill("1")
+        page.locator("#submit").click()
+        assertThat(page.locator("#dom .last .px")).hasText(bestBid)
+
+        page.locator("#symbol-input").fill("msft")
+        page.locator("#symbol-input").press("Enter")
+        assertThat(page).hasURL(Pattern.compile("symbol=MSFT"))
+        assertThat(page).hasURL(Pattern.compile("view=ladder"))
+        assertThat(page.locator("#dom .dom-row").first()).isVisible()
     }
 
     @Test
