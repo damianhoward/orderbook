@@ -299,7 +299,7 @@ a:hover {
   overflow: hidden;
 }
 
-/* Depth bar grows from the spread edge; width is set inline via --w. */
+/* Depth bar grows from the spread edge; app.js sets its width through --w. */
 .row .bar {
   position: absolute;
   top: 1px;
